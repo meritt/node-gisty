@@ -1,6 +1,6 @@
 {
   "name": "gisty",
-  "version": "0.1.5",
+  "version": "1.0.0",
   "description": "Wrapper for the GitHub Gists API",
   "keywords": [
     "api",
