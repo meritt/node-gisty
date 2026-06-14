@@ -1,75 +1,157 @@
 # gisty
 
-[![NPM version](https://badge.fury.io/js/gisty.svg)](http://badge.fury.io/js/gisty) [![Dependency Status](https://david-dm.org/meritt/node-gisty.svg?theme=shields.io)](https://david-dm.org/meritt/node-gisty)
+[![NPM version][npm-image]][npm-url]
+[![Build status][github-actions-image]][github-actions-url]
+[![Coverage status][coveralls-image]][coveralls-url]
+[![Dependency status][libraries-image]][libraries-url]
 
-A node.js wrapper for the GitHub [Gists API v3](http://developer.github.com/v3/gists/).
+A small, zero-dependency client for the [GitHub Gists API](https://docs.github.com/en/rest/gists/gists). Reads return raw gist JSON; list methods are async iterables that paginate transparently.
+
+## Requirements
+
+- Node.js ≥ 26.3
 
 ## Installation
 
 ```bash
-$ npm install gisty
+pnpm add gisty
+# or: npm install gisty
 ```
 
-## Examples
+## Usage
 
 ```js
-var Gisty = require('gisty');
+import { Gisty } from 'gisty';
 
-var gist = new Gisty({
-  username: 'meritt'
-});
+const gist = new Gisty({ token: process.env.GITHUB_TOKEN });
 
-gist.fetch('1111422', function(error, gist) {
-  if (error) {
-    throw new Error(error);
-  }
+const one = await gist.fetch('aa5a315d61ae9438b18d');
+for (const [name, file] of Object.entries(one.files)) {
+  console.log(name, file.content);
+}
 
-  for (filename in gist.files) {
-    console.log(filename + "\n" + gist.files[filename].content + "\n\n");
-  }
+for await (const g of gist.all()) {
+  console.log(g.id, g.description);
+}
+
+const recent = await Array.fromAsync(gist.public({ limit: 50 }));
+console.log(recent.length);
+
+const created = await gist.create({ files: { 'hello.txt': 'Hello' } });
+await gist.update(created.id, { description: 'updated' });
+await gist.delete(created.id);
+```
+
+## Constructor
+
+```js
+new Gisty(options?)
+```
+
+| Option     | Default                  | Meaning                                    |
+| ---------- | ------------------------ | ------------------------------------------ |
+| `token`    | `env.GITHUB_TOKEN`       | Access token; omit for public reads only   |
+| `username` | none                     | Default user for `all()`                   |
+| `env`      | `process.env`            | Object to read `GITHUB_TOKEN` from         |
+| `baseUrl`  | `https://api.github.com` | API host                                   |
+| `timeout`  | `30000`                  | Per-request timeout in ms; `0` disables it |
+
+## Reading
+
+| Method                   | Returns                            | Endpoint                                  |
+| ------------------------ | ---------------------------------- | ----------------------------------------- |
+| `fetch(id, sha?)`        | one gist; `sha` selects a revision | `GET /gists/{id}[/{sha}]`                 |
+| `all(options?)`          | the user's gists                   | `GET /gists` or `/users/{username}/gists` |
+| `public(options?)`       | recent public gists                | `GET /gists/public`                       |
+| `starred(options?)`      | starred gists (token required)     | `GET /gists/starred`                      |
+| `history(id, options?)`  | a gist's revisions                 | `GET /gists/{id}/commits`                 |
+| `forks(id, options?)`    | a gist's forks                     | `GET /gists/{id}/forks`                   |
+| `comments(id, options?)` | a gist's comments                  | `GET /gists/{id}/comments`                |
+| `comment(id, commentId)` | one comment                        | `GET /gists/{id}/comments/{commentId}`    |
+
+`fetch` and `comment` resolve to a single object. The rest return async iterables; collect them with `Array.fromAsync`.
+
+`options`:
+
+| Key        | Default                | Meaning                                    |
+| ---------- | ---------------------- | ------------------------------------------ |
+| `perPage`  | `100`                  | Page size, max 100                         |
+| `since`    | none                   | ISO 8601 timestamp; items updated after it |
+| `limit`    | none                   | Stop after this many items                 |
+| `username` | constructor `username` | `all()` only                               |
+
+## Writing
+
+Writes require a token and resolve to the raw gist (`delete` resolves to `undefined`).
+
+| Method                | Returns          | Endpoint             |
+| --------------------- | ---------------- | -------------------- |
+| `create(gist)`        | the new gist     | `POST /gists`        |
+| `update(id, changes)` | the updated gist | `PATCH /gists/{id}`  |
+| `delete(id)`          | `undefined`      | `DELETE /gists/{id}` |
+
+`create(gist)` takes `{ files, description?, public? }`; `public` defaults to `false`. `update(id, changes)` takes `{ files?, description? }` with at least one set.
+
+In `files`, a string is the file body, `null` deletes a file, and `{ filename }` renames one:
+
+```js
+await gist.update(id, {
+  files: {
+    'hello.txt': 'Hello again', // update content
+    'old.txt': { filename: 'new.txt' }, // rename
+    'draft.txt': null // delete
+  },
+  description: 'updated'
 });
 ```
 
-```coffeescript
-Gisty = require 'gisty'
+## Rate limit
 
-gist = new Gisty username: 'meritt'
+`gist.rateLimit` holds the latest GitHub rate-limit state after each request:
 
-gist.fetch '1111422', (error, gist) ->
-  throw new Error error if error
-  console.log "#{filename}\n#{file.content}\n\n" for filename, file of gist.files
+```js
+gist.rateLimit; // { limit, remaining, reset: Temporal.Instant }
 ```
 
-[See other examples](http://github.com/meritt/node-gisty/tree/master/examples)
+## Errors
 
-## How to retrieve github OAuth2 access_token
+A failed request throws `GistError`, carrying `message`, `status`, `documentationUrl`, `rateLimit`, and `cause`. It is raised on an HTTP error, a network failure, or a timeout:
 
-Grab latest source code and install all dev dependencies
+```js
+import { Gisty, GistError } from 'gisty';
+
+try {
+  await Array.fromAsync(new Gisty().starred());
+} catch (err) {
+  if (err instanceof GistError) {
+    console.error(err.status, err.message);
+  }
+}
+```
+
+## Tokens
+
+Public reads need no token. Private gists, `starred()`, and writes require one, passed as `{ token }` or read from `GITHUB_TOKEN`.
+
+The least-privilege fine-grained PAT for reading carries no Gists permission. Writes need **Account → Gists → Read and write** (GitHub has no read-only gist level). The helper script creates and verifies a token:
 
 ```bash
-$ npm link
+node examples/get-access-token.js
 ```
-
-Change your host, client id, client secret in [examples/get-access-token.coffee](http://github.com/meritt/node-gisty/blob/master/examples/get-access-token.coffee) and after that run [examples/get-access-token.coffee](http://github.com/meritt/node-gisty/blob/master/examples/get-access-token.coffee)
-
-```bash
-$ coffee examples/get-access-token.coffee
-```
-
-## API
-
-* `fetch(gist_id, callback)`
-* `comments(gist_id, callback)`
-* `all(callback)`
-* `public(callback)`
-* `starred(callback)`
 
 ## Author
 
-* [Alexey Simonenko](mailto:alexey@simonenko.su), [simonenko.su](http://simonenko.su)
+- [Alexey Simonenko](https://github.com/meritt)
 
 ## License
 
-The MIT License, see the included `license.md` file.
+MIT. See `LICENSE`.
 
-[![Bitdeli Badge](https://d2weczhvl823v0.cloudfront.net/meritt/node-gisty/trend.png)](https://bitdeli.com/free "Bitdeli Badge")
+[npm-image]: https://img.shields.io/npm/v/gisty.svg?style=flat
+[npm-url]: https://www.npmjs.com/package/gisty
+[github-actions-image]: https://github.com/meritt/node-gisty/actions/workflows/ci.yml/badge.svg
+[github-actions-url]: https://github.com/meritt/node-gisty/actions/workflows/ci.yml
+[coveralls-image]: https://coveralls.io/repos/github/meritt/node-gisty/badge.svg?branch=main
+[coveralls-url]: https://coveralls.io/github/meritt/node-gisty?branch=main
+[libraries-image]: https://img.shields.io/librariesio/release/npm/gisty.svg?style=flat
+[libraries-url]: https://libraries.io/npm/gisty
