@@ -20,7 +20,7 @@
         "coffee-script": "~1.7.1"
       , "everyauth": "0.2.x"
       , "express": "2.5.x"
-      , "ejs": "0.7.x"
+      , "ejs": "6.0.x"
     }
   , "scripts": {
       "build": "./node_modules/.bin/coffee -c -o lib/ src/"
