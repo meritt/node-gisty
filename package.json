@@ -1,29 +1,44 @@
 {
-    "name": "gisty"
-  , "version": "0.1.5"
-  , "description": "Wrapper for the GitHub Gists API v3"
-  , "keywords": ["github", "gist", "api", "wrapper"]
-  , "author": "Alexey Simonenko <alexey@simonenko.su>"
-  , "homepage": "http://simonenko.su/projects/node-gisty"
-  , "main": "./lib/gisty"
-  , "repository": {
-        "type": "git"
-      , "url": "https://github.com/meritt/node-gisty.git"
-    }
-  , "engines": {
-      "node": ">=0.10"
-    }
-  , "dependencies": {
-      "request": "2.x"
-    }
-  , "devDependencies": {
-        "coffee-script": "~1.7.1"
-      , "everyauth": "0.2.x"
-      , "express": "2.5.x"
-      , "ejs": "0.7.x"
-    }
-  , "scripts": {
-      "build": "./node_modules/.bin/coffee -c -o lib/ src/"
-    }
-  , "license": "MIT"
+  "name": "gisty",
+  "version": "0.1.5",
+  "description": "Wrapper for the GitHub Gists API",
+  "keywords": [
+    "api",
+    "gist",
+    "gists",
+    "github",
+    "github-api",
+    "github-gist"
+  ],
+  "license": "MIT",
+  "author": {
+    "name": "Alexey Simonenko",
+    "email": "alexey@simonenko.dev",
+    "url": "http://simonenko.xyz"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/meritt/node-gisty.git"
+  },
+  "files": [
+    "lib"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": "./lib/index.js",
+  "scripts": {
+    "lint": "oxlint",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check",
+    "test": "node --test test/*.js",
+    "coverage": "mkdir -p coverage && node --test --experimental-test-coverage --test-coverage-lines=98 --test-coverage-branches=95 --test-coverage-functions=98 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info test/*.js"
+  },
+  "devDependencies": {
+    "oxfmt": "^0.54.0",
+    "oxlint": "^1.69.0"
+  },
+  "engines": {
+    "node": ">=26.3"
+  },
+  "packageManager": "pnpm@11.6.0"
 }
