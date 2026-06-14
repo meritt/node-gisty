@@ -19,7 +19,7 @@
   , "devDependencies": {
         "coffee-script": "~1.7.1"
       , "everyauth": "0.2.x"
-      , "express": "2.5.x"
+      , "express": "5.2.x"
       , "ejs": "0.7.x"
     }
   , "scripts": {
